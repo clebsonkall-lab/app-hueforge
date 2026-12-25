@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Relevo em 2 Cores — Gerador HueForge</title>
+<style>
+  :root{--bg:#0f172a;--card:#1e293b;--card2:#273549;--txt:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--acc2:#0284c7;--ok:#22c55e;--rad:14px}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:16px;max-width:1100px;margin:0 auto}
+  header{text-align:center;padding:10px 0 18px}
+  header h1{font-size:1.6rem}
+  header p{color:var(--mut);margin-top:6px;font-size:.95rem}
+  .grid{display:grid;grid-template-columns:1fr 340px;gap:16px}
+  @media(max-width:820px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--card);border-radius:var(--rad);padding:16px}
+  .card h2{font-size:1rem;margin-bottom:12px;color:var(--acc)}
+  #drop{border:2px dashed #475569;border-radius:var(--rad);padding:28px 12px;text-align:center;color:var(--mut);cursor:pointer;transition:.2s}
+  #drop:hover,#drop.over{border-color:var(--acc);color:var(--txt);background:rgba(56,189,248,.08)}
+  #drop b{color:var(--txt)}
+  canvas#previa{width:100%;border-radius:10px;margin-top:14px;background:#020617;display:none}
+  .info{color:var(--mut);font-size:.85rem;margin-top:10px;line-height:1.5}
+  .ctl{margin-bottom:14px}
+  .ctl label{display:flex;justify-content:space-between;font-size:.88rem;margin-bottom:5px}
+  .ctl label output{color:var(--acc);font-weight:600}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  input[type=number]{width:100%;background:var(--card2);border:1px solid #475569;color:var(--txt);border-radius:8px;padding:8px;font-size:.95rem}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .cor{background:var(--card2);border-radius:10px;padding:10px;text-align:center}
+  .cor span{display:block;font-size:.8rem;color:var(--mut);margin-bottom:6px}
+  input[type=color]{width:100%;height:42px;border:none;background:none;cursor:pointer;padding:0}
+  .check{display:flex;align-items:center;gap:8px;font-size:.9rem;cursor:pointer}
+  .check input{width:18px;height:18px;accent-color:var(--acc)}
+  button{width:100%;border:none;border-radius:10px;padding:14px;font-size:1rem;font-weight:700;cursor:pointer;background:var(--ok);color:#052e16;transition:.2s}
+  button:hover:not(:disabled){filter:brightness(1.1)}
+  button:disabled{background:#475569;color:#cbd5e1;cursor:not-allowed}
+  button.sec{background:var(--card2);color:var(--txt);padding:10px;font-size:.9rem;margin-top:10px}
+  ol{margin-left:18px;color:var(--mut);font-size:.88rem;line-height:1.65}
+  ol b{color:var(--txt)}
+  footer{text-align:center;color:var(--mut);font-size:.8rem;padding:18px 0 6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🖼️ Relevo em 2 Cores</h1>
+  <p>Transforme uma foto em placa para imprimir em 3D estilo HueForge, com uma única troca de filamento.</p>
+</header>
+
+<div class="grid">
+  <section class="card">
+    <h2>1. Foto</h2>
+    <div id="drop">
+      <b>Clique para escolher</b> ou arraste a foto aqui<br>
+      <small>JPG ou PNG — a foto não sai do seu navegador</small>
+    </div>
+    <input type="file" id="arquivo" accept="image/*" hidden>
+    <canvas id="previa"></canvas>
+    <p class="info" id="info">Nenhuma foto carregada ainda. Dica: fotos com rostos bem iluminados e fundo simples dão o melhor relevo.</p>
+  </section>
+
+  <aside>
+    <section class="card" style="margin-bottom:16px">
+      <h2>2. Cores do filamento</h2>
+      <div class="cores">
+        <div class="cor"><span>Cor de baixo (escura)</span><input type="color" id="corBaixo" value="#1d4ed8"></div>
+        <div class="cor"><span>Cor de cima (clara)</span><input type="color" id="corCima" value="#ffffff"></div>
+      </div>
+      <p class="info">Use as duas cores do <b>mesmo material</b> (PLA com PLA ou PETG com PETG), senão as camadas podem descolar.</p>
+    </section>
+
+    <section class="card" style="margin-bottom:16px">
+      <h2>3. Medidas da placa</h2>
+      <div class="row">
+        <div class="ctl"><label>Largura (mm)</label><input type="number" id="largura" value="180" min="40" max="250" step="5"></div>
+        <div class="ctl"><label>Altura (mm)</label><input type="number" id="altura" value="135" readonly title="Proporcional à foto"></div>
+      </div>
+      <div class="row">
+        <div class="ctl"><label>Troca de cor em (mm)</label><input type="number" id="troca" value="1.44" min="0.4" max="3" step="0.04"></div>
+        <div class="ctl"><label>Espessura total (mm)</label><input type="number" id="total" value="2.4" min="1.2" max="4" step="0.1"></div>
+      </div>
+      <div class="ctl"><label>Base sólida (mm)</label><input type="number" id="base" value="0.8" min="0.4" max="2" step="0.1"></div>
+    </section>
+
+    <section class="card" style="margin-bottom:16px">
+      <h2>4. Ajuste da imagem</h2>
+      <div class="ctl"><label>Contraste <output id="oContraste"></output></label><input type="range" id="contraste" min="0" max="100" value="55"></div>
+      <div class="ctl"><label>Brilho <output id="oBrilho"></output></label><input type="range" id="brilho" min="-50" max="50" value="0"></div>
+      <div class="ctl"><label>Gamma <output id="oGamma"></output></label><input type="range" id="gamma" min="50" max="200" value="130"></div>
+      <div class="ctl"><label>Nitidez / detalhe <output id="oNitidez"></output></label><input type="range" id="nitidez" min="0" max="100" value="60"></div>
+      <label class="check"><input type="checkbox" id="inverter"> Inverter claro/escuro</label>
+      <button class="sec" id="padrao" type="button">Voltar aos ajustes padrão</button>
+    </section>
+
+    <section class="card">
+      <h2>5. Baixar e imprimir</h2>
+      <button id="baixar" disabled>⬇ Baixar STL</button>
+      <p class="info" id="infoStl"></p>
+      <ol style="margin-top:10px">
+        <li>Altura da camada <b>0,08 mm</b>, primeira camada <b>0,16 mm</b>.</li>
+        <li>Preenchimento <b>100%</b>, sem suportes, sem passar ferro (ironing desligado).</li>
+        <li>Comece com a <b>cor escura</b>.</li>
+        <li>Na prévia fatiada, suba a barrinha até a <b>altura de troca</b> e adicione uma <b>pausa</b> (botão direito / +).</li>
+        <li>Na pausa, troque para a <b>cor clara</b>, purgue até sair limpa e continue.</li>
+        <li>Não escale o eixo Z no fatiador.</li>
+      </ol>
+    </section>
+  </aside>
+</div>
+
+<footer>Feito para imprimir em casa • O STL é gerado no seu navegador, nada é enviado para servidor</footer>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const drop=$("drop"), arquivo=$("arquivo"), previa=$("previa"), pctx=previa.getContext("2d");
+let img=null;            // HTMLImageElement carregada
+let grade=null;          // {nx, ny, z:Float32Array, t:Float32Array} altura por ponto
+const PASSO=0.4;         // mm por ponto da malha
+
+const controles=["corBaixo","corCima","largura","troca","total","base","contraste","brilho","gamma","nitidez","inverter"];
+controles.forEach(id=>$(id).addEventListener("input",()=>{rotulos();processar();}));
+function rotulos(){
+  $("oContraste").textContent=$("contraste").value;
+  $("oBrilho").textContent=$("brilho").value;
+  $("oGamma").textContent=($("gamma").value/100).toFixed(2).replace(".",",");
+  $("oNitidez").textContent=$("nitidez").value;
+}
+rotulos();
+
+drop.addEventListener("click",()=>arquivo.click());
+arquivo.addEventListener("change",()=>{if(arquivo.files[0])carregar(arquivo.files[0]);});
+["dragover","dragenter"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",ev=>{const f=ev.dataTransfer.files[0];if(f)carregar(f);});
+
+function carregar(file){
+  const url=URL.createObjectURL(file);
+  const im=new Image();
+  im.onload=()=>{img=im;URL.revokeObjectURL(url);processar();};
+  im.onerror=()=>{$("info").textContent="Não consegui abrir essa imagem. Tente outro arquivo JPG ou PNG.";};
+  im.src=url;
+}
+
+$("padrao").addEventListener("click",()=>{
+  $("contraste").value=55;$("brilho").value=0;$("gamma").value=130;$("nitidez").value=60;
+  $("inverter").checked=false;$("troca").value=1.44;$("total").value=2.4;$("base").value=0.8;
+  rotulos();processar();
+});
+
+function hexRgb(h){return [parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];}
+const clamp01=v=>v<0?0:v>1?1:v;
+
+// Desfoque de caixa separável (para realce local / equalização aproximada)
+function blur(src,nx,ny,r){
+  const tmp=new Float32Array(src.length), out=new Float32Array(src.length);
+  for(let y=0;y<ny;y++){let acc=0;const linha=y*nx;
+    for(let x=-r;x<=r;x++)acc+=src[linha+Math.min(nx-1,Math.max(0,x))];
+    for(let x=0;x<nx;x++){tmp[linha+x]=acc/(2*r+1);
+      acc+=src[linha+Math.min(nx-1,x+r+1)]-src[linha+Math.max(0,x-r)];}}
+  for(let x=0;x<nx;x++){let acc=0;
+    for(let y=-r;y<=r;y++)acc+=tmp[Math.min(ny-1,Math.max(0,y))*nx+x];
+    for(let y=0;y<ny;y++){out[y*nx+x]=acc/(2*r+1);
+      acc+=tmp[Math.min(ny-1,y+r+1)*nx+x]-tmp[Math.max(0,y-r)*nx+x];}}
+  return out;
+}
+
+function processar(){
+  if(!img)return;
+  const larguraMm=Math.max(40,Math.min(250,parseFloat($("largura").value)||180));
+  const alturaMm=larguraMm*img.naturalHeight/img.naturalWidth;
+  $("altura").value=alturaMm.toFixed(0);
+  const nx=Math.max(20,Math.round(larguraMm/PASSO));
+  const ny=Math.max(20,Math.round(alturaMm/PASSO));
+
+  // Amostra a foto na resolução da malha
+  const c=document.createElement("canvas");c.width=nx;c.height=ny;
+  const cx=c.getContext("2d",{willReadFrequently:true});
+  cx.drawImage(img,0,0,nx,ny);
+  const px=cx.getImageData(0,0,nx,ny).data;
+  let g=new Float32Array(nx*ny);
+  for(let i=0;i<nx*ny;i++)g[i]=(0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2])/255;
+
+  // Realce local: detalhe = original - versão borrada (aproxima equalização local,
+  // separa os traços do rosto do fundo para não apagarem)
+  const nitidez=$("nitidez").value/100;
+  if(nitidez>0){
+    const borrado=blur(g,nx,ny,Math.max(2,Math.round(nx/60)));
+    const k=nitidez*1.6;
+    for(let i=0;i<g.length;i++)g[i]=clamp01(g[i]+k*(g[i]-borrado[i]));
+  }
+
+  // Brilho, contraste (curva S), gamma, inversão
+  const brilho=$("brilho").value/100, contraste=$("contraste").value/100;
+  const gamma=$("gamma").value/100, inverter=$("inverter").checked;
+  const t=new Float32Array(nx*ny);
+  for(let i=0;i<g.length;i++){
+    let v=clamp01(g[i]+brilho);
+    const s=contraste;                       // curva S suave
+    v=clamp01(v + s*Math.sin((v-0.5)*Math.PI)*0.28);
+    v=Math.pow(v,gamma);                     // gamma > 1 joga meios-tons para baixo
+    if(inverter)v=1-v;
+    t[i]=v;
+  }
+
+  // Altura: base sólida + relevo proporcional ao tom
+  const base=parseFloat($("base").value)||0.8;
+  const total=Math.max(base+0.4,parseFloat($("total").value)||2.4);
+  const z=new Float32Array(nx*ny);
+  for(let i=0;i<t.length;i++)z[i]=base+(total-base)*t[i];
+  grade={nx,ny,z,t,larguraMm,alturaMm};
+  desenharPrevia();
+  $("baixar").disabled=false;
+  const tris=2*(nx-1)*(ny-1)+4*(nx+ny);
+  $("info").innerHTML="Placa de <b>"+larguraMm.toFixed(0)+" × "+alturaMm.toFixed(0)+" mm</b>, malha de "+
+    nx+" × "+ny+" pontos ("+PASSO.toFixed(2).replace(".",",")+" mm/ponto).";
+  $("infoStl").textContent="STL com cerca de "+tris.toLocaleString("pt-BR")+" triângulos.";
+}
+
+function desenharPrevia(){
+  if(!grade)return;
+  const {nx,ny,z}=grade;
+  const troca=parseFloat($("troca").value)||1.44;
+  const total=parseFloat($("total").value)||2.4;
+  const baixo=hexRgb($("corBaixo").value), cima=hexRgb($("corCima").value);
+  previa.width=nx;previa.height=ny;previa.style.display="block";
+  const out=pctx.createImageData(nx,ny);
+  for(let i=0;i<nx*ny;i++){
+    // Abaixo da troca: cor escura. Acima: cor clara translúcida sobre a escura,
+    // ficando mais opaca conforme sobe — simula o efeito real da peça.
+    let r,gg,b;
+    if(z[i]<=troca){[r,gg,b]=baixo;}
+    else{
+      const a=clamp01((z[i]-troca)/Math.max(0.1,total-troca));
+      const alfa=0.35+0.65*a;
+      r=baixo[0]+(cima[0]-baixo[0])*alfa;
+      gg=baixo[1]+(cima[1]-baixo[1])*alfa;
+      b=baixo[2]+(cima[2]-baixo[2])*alfa;
+    }
+    out.data[i*4]=r;out.data[i*4+1]=gg;out.data[i*4+2]=b;out.data[i*4+3]=255;
+  }
+  pctx.putImageData(out,0,0);
+}
+
+// ---- Geração do STL binário ----
+function gerarSTL(){
+  const {nx,ny,z,larguraMm,alturaMm}=grade;
+  const dx=larguraMm/(nx-1), dy=alturaMm/(ny-1);
+  // y invertido: topo da foto fica no fundo da mesa (y maior)
+  const P=(x,y)=>[x*dx,(ny-1-y)*dy,z[y*nx+x]];
+  const tris=[];
+  const tri=(a,b,c)=>tris.push([a,b,c]);
+  for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
+    const a=P(x,y),b=P(x+1,y),c=P(x,y+1),d=P(x+1,y+1);
+    tri(a,c,b);tri(b,c,d);
+  }
+  // Laterais até z=0 e fundo sólido
+  const B=(x,y)=>[x*dx,(ny-1-y)*dy,0];
+  for(let x=0;x<nx-1;x++){
+    tri(P(x,ny-1),B(x,ny-1),P(x+1,ny-1));tri(P(x+1,ny-1),B(x,ny-1),B(x+1,ny-1)); // frente
+    tri(P(x,0),P(x+1,0),B(x,0));tri(P(x+1,0),B(x+1,0),B(x,0));                     // fundo
+  }
+  for(let y=0;y<ny-1;y++){
+    tri(P(0,y),B(0,y),P(0,y+1));tri(P(0,y+1),B(0,y),B(0,y+1));                     // esquerda
+    tri(P(nx-1,y),P(nx-1,y+1),B(nx-1,y));tri(P(nx-1,y+1),B(nx-1,y+1),B(nx-1,y)); // direita
+  }
+  tri(B(0,0),B(nx-1,0),B(0,ny-1));tri(B(nx-1,0),B(nx-1,ny-1),B(0,ny-1));          // base
+
+  const buf=new ArrayBuffer(84+tris.length*50);
+  const dv=new DataView(buf);
+  const cab="Relevo 2 cores - gerado no navegador";
+  for(let i=0;i<cab.length;i++)dv.setUint8(i,cab.charCodeAt(i));
+  dv.setUint32(80,tris.length,true);
+  let off=84;
+  for(const [a,b,c] of tris){
+    const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+    const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+    let nxn=uy*vz-uz*vy,nyn=uz*vx-ux*vz,nzn=ux*vy-uy*vx;
+    const len=Math.hypot(nxn,nyn,nzn)||1;nxn/=len;nyn/=len;nzn/=len;
+    [nxn,nyn,nzn,a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]]
+      .forEach(v=>{dv.setFloat32(off,v,true);off+=4;});
+    dv.setUint16(off,0,true);off+=2;
+  }
+  return new Blob([buf],{type:"model/stl"});
+}
+
+$("baixar").addEventListener("click",()=>{
+  if(!grade)return;
+  const blob=gerarSTL();
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download="relevo-2-cores-"+Math.round(grade.larguraMm)+"mm.stl";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+});
+</script>
+</body>
+</html>

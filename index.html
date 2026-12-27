@@ -94,7 +94,7 @@
 
     <section class="card">
       <h2>5. Baixar e imprimir</h2>
-      <button id="baixar" disabled>⬇ Baixar STL</button>
+      <button id="baixar" disabled>⬇ Baixar STL único (com pausa)</button><button class="sec" id="baixarBase" disabled>⬇ STL cor escura (base)</button><button class="sec" id="baixarRelevo" disabled>⬇ STL cor clara (relevo)</button><p class="info">Para imprimir sem pausa: importa os dois STL juntos no fatiador, atribui a cor escura à base e a clara ao relevo, ativa torre de purga. A impressora troca sozinha.</p>
       <p class="info" id="infoStl"></p>
       <ol style="margin-top:10px">
         <li>Altura da camada <b>0,08 mm</b>, primeira camada <b>0,16 mm</b>.</li>
@@ -210,7 +210,7 @@ function processar(){
   for(let i=0;i<t.length;i++)z[i]=base+(total-base)*t[i];
   grade={nx,ny,z,t,larguraMm,alturaMm};
   desenharPrevia();
-  $("baixar").disabled=false;
+  $("baixar").disabled=false;$("baixarBase").disabled=false;$("baixarRelevo").disabled=false;
   const tris=2*(nx-1)*(ny-1)+4*(nx+ny);
   $("info").innerHTML="Placa de <b>"+larguraMm.toFixed(0)+" × "+alturaMm.toFixed(0)+" mm</b>, malha de "+
     nx+" × "+ny+" pontos ("+PASSO.toFixed(2).replace(".",",")+" mm/ponto).";
@@ -243,11 +243,13 @@ function desenharPrevia(){
 }
 
 // ---- Geração do STL binário ----
-function gerarSTL(){
+function gerarSTL(parte){
   const {nx,ny,z,larguraMm,alturaMm}=grade;
   const dx=larguraMm/(nx-1), dy=alturaMm/(ny-1);
   // y invertido: topo da foto fica no fundo da mesa (y maior)
-  const P=(x,y)=>[x*dx,(ny-1-y)*dy,z[y*nx+x]];
+  const troca=parseFloat($("troca").value)||1.44;
+  const zz=(x,y)=>{const v=z[y*nx+x];return parte==="base"?Math.min(v,troca):parte==="relevo"?Math.max(v,troca):v;};
+  const P=(x,y)=>[x*dx,(ny-1-y)*dy,zz(x,y)];
   const tris=[];
   const tri=(a,b,c)=>tris.push([a,b,c]);
   for(let y=0;y<ny-1;y++)for(let x=0;x<nx-1;x++){
@@ -255,7 +257,7 @@ function gerarSTL(){
     tri(a,c,b);tri(b,c,d);
   }
   // Laterais até z=0 e fundo sólido
-  const B=(x,y)=>[x*dx,(ny-1-y)*dy,0];
+  const B=(x,y)=>[x*dx,(ny-1-y)*dy,parte==="relevo"?troca:0];
   for(let x=0;x<nx-1;x++){
     tri(P(x,ny-1),B(x,ny-1),P(x+1,ny-1));tri(P(x+1,ny-1),B(x,ny-1),B(x+1,ny-1)); // frente
     tri(P(x,0),P(x+1,0),B(x,0));tri(P(x+1,0),B(x+1,0),B(x,0));                     // fundo
@@ -284,15 +286,17 @@ function gerarSTL(){
   return new Blob([buf],{type:"model/stl"});
 }
 
-$("baixar").addEventListener("click",()=>{
+function baixarParte(parte){
   if(!grade)return;
-  const blob=gerarSTL();
   const a=document.createElement("a");
-  a.href=URL.createObjectURL(blob);
-  a.download="relevo-2-cores-"+Math.round(grade.larguraMm)+"mm.stl";
-  a.click();
+  a.href=URL.createObjectURL(gerarSTL(parte));
+  a.download="relevo-2-cores-"+Math.round(grade.larguraMm)+"mm"+(parte?"-"+parte:"")+".stl";
+  document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-});
+}
+$("baixar").addEventListener("click",()=>baixarParte());
+$("baixarBase").addEventListener("click",()=>baixarParte("base"));
+$("baixarRelevo").addEventListener("click",()=>baixarParte("relevo"));
 </script>
 </body>
 </html>
